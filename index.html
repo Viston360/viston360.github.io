@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>CO2 Quest</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f7f2;
+  --surface:#ffffff;
+  --surface2:#f0f4ed;
+  --border:#e4eadf;
+  --green:#2d9e5f;
+  --green-light:#e8f5ef;
+  --green-mid:#4cb87a;
+  --accent:#1a7a45;
+  --yellow:#f5a623;
+  --yellow-light:#fff8ec;
+  --red:#e8453c;
+  --red-light:#fef0ef;
+  --blue:#3a7bd5;
+  --blue-light:#edf3fc;
+  --purple:#7c5cbf;
+  --purple-light:#f2eefb;
+  --text:#1a2318;
+  --text2:#4a5e44;
+  --text3:#8a9e84;
+  --shadow:0 2px 12px rgba(45,158,95,0.08);
+  --shadow-md:0 4px 24px rgba(45,158,95,0.12);
+  --radius:14px;
+  --radius-sm:10px;
+  --font:'Poppins',sans-serif;
+}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+#app{max-width:430px;margin:0 auto;height:100vh;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow:hidden}
+
+/* ── TOPBAR ── */
+#topbar{background:var(--surface);padding:14px 20px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0;z-index:10}
+.topbar-left{display:flex;align-items:center;gap:10px}
+.logo-mark{width:32px;height:32px;background:var(--green);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.logo-text{font-size:16px;font-weight:700;color:var(--text);letter-spacing:-0.3px}
+.logo-text span{color:var(--green)}
+.xp-chip{background:var(--yellow-light);border:1px solid rgba(245,166,35,0.25);border-radius:20px;padding:5px 12px;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--yellow)}
+
+/* ── CONTENT ── */
+#content{flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth}
+#content::-webkit-scrollbar{width:0}
+
+/* ── PAGES ── */
+.page{display:none;animation:fadeIn 0.2s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── NAVBAR ── */
+#navbar{background:var(--surface);border-top:1px solid var(--border);display:flex;flex-shrink:0;padding:6px 0 8px;z-index:10}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;cursor:pointer;padding:6px 0;font-family:var(--font)}
+.nav-icon{font-size:20px;transition:transform 0.2s}
+.nav-label{font-size:9px;font-weight:500;color:var(--text3);letter-spacing:0.3px;transition:color 0.2s}
+.nav-btn.active .nav-icon{transform:scale(1.1)}
+.nav-btn.active .nav-label{color:var(--green);font-weight:600}
+.nav-dot{width:4px;height:4px;border-radius:50%;background:var(--green);margin-top:1px;display:none}
+.nav-btn.active .nav-dot{display:block}
+
+/* ── SHARED ── */
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 10px}
+.section-title{font-size:13px;font-weight:600;color:var(--text2);letter-spacing:0.2px}
+.see-all{font-size:11px;font-weight:500;color:var(--green);cursor:pointer}
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow)}
+.pill{font-size:9px;font-weight:600;padding:3px 8px;border-radius:20px;display:inline-block;letter-spacing:0.3px}
+.pill-green{background:var(--green-light);color:var(--green)}
+.pill-yellow{background:var(--yellow-light);color:var(--yellow)}
+.pill-purple{background:var(--purple-light);color:var(--purple)}
+.pill-blue{background:var(--blue-light);color:var(--blue)}
+.pill-red{background:var(--red-light);color:var(--red)}
+.bar-track{background:var(--surface2);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:var(--green);transition:width 0.5s ease}
+.btn-primary{background:var(--green);color:#fff;border:none;padding:8px 16px;border-radius:99px;font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer;transition:background 0.2s,transform 0.1s;letter-spacing:0.2px}
+.btn-primary:hover{background:var(--accent)}
+.btn-primary:active{transform:scale(0.97)}
+.btn-outline{background:none;color:var(--green);border:1.5px solid var(--green);padding:7px 14px;border-radius:99px;font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer;transition:all 0.2s}
+.btn-outline:hover{background:var(--green-light)}
+.btn-red-outline{background:none;color:var(--red);border:1.5px solid var(--red);padding:7px 14px;border-radius:99px;font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer}
+
+/* ── HOME PAGE ── */
+.hero-card{margin:16px;background:linear-gradient(135deg,#2d9e5f 0%,#1a6b3a 100%);border-radius:20px;padding:20px;color:#fff;position:relative;overflow:hidden}
+.hero-card::before{content:'';position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:rgba(255,255,255,0.07);border-radius:50%}
+.hero-card::after{content:'';position:absolute;bottom:-20px;right:30px;width:80px;height:80px;background:rgba(255,255,255,0.05);border-radius:50%}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.hero-avatar{width:48px;height:48px;background:rgba(255,255,255,0.2);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid rgba(255,255,255,0.3)}
+.hero-name{font-size:18px;font-weight:700;margin-bottom:2px}
+.hero-rank{font-size:11px;opacity:0.85;font-weight:400}
+.hero-badge{background:rgba(255,255,255,0.2);border-radius:8px;padding:4px 10px;font-size:10px;font-weight:600}
+.hero-xp-label{font-size:10px;opacity:0.8;margin-bottom:5px}
+.hero-xp-bar{background:rgba(255,255,255,0.2);border-radius:99px;height:7px;overflow:hidden;margin-bottom:4px}
+.hero-xp-fill{height:100%;background:#fff;border-radius:99px;width:85.5%}
+.hero-xp-num{font-size:11px;opacity:0.85;font-weight:500}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 16px 16px}
+.stat-card{background:var(--surface);border-radius:var(--radius-sm);border:1px solid var(--border);padding:14px 10px;text-align:center}
+.stat-val{font-size:17px;font-weight:700;color:var(--green);margin-bottom:2px}
+.stat-lbl{font-size:10px;color:var(--text3);font-weight:400}
+.quest-mini{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--radius-sm);border:1px solid var(--border);padding:12px 14px;margin:0 16px 8px;transition:box-shadow 0.2s}
+.quest-mini:hover{box-shadow:var(--shadow)}
+.qm-icon{width:38px;height:38px;border-radius:10px;background:var(--green-light);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.qm-info{flex:1;min-width:0}
+.qm-title{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qm-bar{margin-top:5px;height:4px}
+.qm-pct{font-size:10px;color:var(--text3);margin-top:3px}
+.badge-row{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 6px}
+.badge-item{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--text2)}
+.badge-item span{font-size:16px}
+.inv-row{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);font-size:12px}
+.inv-row:last-child{border-bottom:none}
+.inv-qty{font-weight:600;color:var(--yellow);font-size:12px}
+
+/* ── QUESTS PAGE ── */
+.filter-row{display:flex;gap:8px;padding:0 16px 14px;overflow-x:auto;scrollbar-width:none}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-chip{flex-shrink:0;padding:6px 14px;border-radius:99px;font-size:11px;font-weight:500;cursor:pointer;border:1.5px solid var(--border);background:var(--surface);color:var(--text2);transition:all 0.2s;font-family:var(--font)}
+.filter-chip.active{background:var(--green);color:#fff;border-color:var(--green)}
+.quest-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin:0 16px 10px;padding:14px 16px;transition:box-shadow 0.2s}
+.quest-card:hover{box-shadow:var(--shadow)}
+.quest-card.done{opacity:0.6}
+.qc-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}
+.qc-icon{width:44px;height:44px;border-radius:12px;background:var(--green-light);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.qc-info{flex:1}
+.qc-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px}
+.qc-desc{font-size:11px;color:var(--text3)}
+.qc-right{text-align:right}
+.qc-xp{font-size:13px;font-weight:700;color:var(--yellow);margin-bottom:4px}
+.qc-bar{height:5px;margin-bottom:4px}
+.qc-foot{display:flex;align-items:center;justify-content:space-between}
+.qc-pct{font-size:11px;color:var(--text3)}
+
+/* ── MAP PAGE ── */
+#map-page{display:none;flex-direction:column}
+#map-page.active{display:flex;height:100%}
+#leaflet-map{flex:1;min-height:320px;z-index:1}
+.map-overlay{flex-shrink:0;background:var(--surface);border-top:1px solid var(--border);overflow-y:auto;max-height:50vh}
+.map-mode-row{display:flex;gap:8px;padding:14px 16px 10px}
+.mode-btn{flex:1;padding:9px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--surface);font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer;transition:all 0.2s;color:var(--text2)}
+.mode-btn.active{background:var(--green-light);border-color:var(--green);color:var(--green)}
+.terr-item{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border)}
+.terr-item:last-child{border-bottom:none}
+.terr-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.terr-info{flex:1}
+.terr-name{font-size:12px;font-weight:600;color:var(--text)}
+.terr-ruler{font-size:10px;color:var(--text3);margin-top:1px}
+.terr-xp{font-size:11px;font-weight:600;color:var(--yellow);margin-right:8px}
+
+/* ── PETS PAGE ── */
+.pets-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 16px}
+.pet-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px 12px;text-align:center;transition:box-shadow 0.2s}
+.pet-card:hover{box-shadow:var(--shadow)}
+.pet-card.owned{border-color:rgba(45,158,95,0.3)}
+.pet-icon-wrap{width:56px;height:56px;border-radius:14px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:28px}
+.pet-name{font-size:12px;font-weight:600;color:var(--text);margin-bottom:4px}
+.pet-cost{font-size:11px;font-weight:600;color:var(--yellow);margin:6px 0 8px}
+.owned-badge{font-size:10px;font-weight:600;color:var(--green);background:var(--green-light);padding:3px 10px;border-radius:99px}
+
+/* ── LEADERBOARD PAGE ── */
+.group-card{margin:0 16px 14px;background:linear-gradient(135deg,#f0faf5,#e4f5ec);border-radius:var(--radius);border:1px solid rgba(45,158,95,0.2);padding:16px}
+.group-name{font-size:14px;font-weight:700;color:var(--green);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.group-stats{display:flex;gap:20px}
+.gs-val{font-size:15px;font-weight:700;color:var(--text)}
+.gs-lbl{font-size:10px;color:var(--text3);margin-top:1px}
+.lb-item{display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.lb-item:last-child{border-bottom:none}
+.lb-item.me{background:var(--green-light)}
+.lb-rank{font-size:18px;width:28px;text-align:center;flex-shrink:0}
+.lb-name{flex:1;font-size:12px;font-weight:600;color:var(--text)}
+.lb-name.me{color:var(--green)}
+.lb-bar{width:60px;height:4px;background:var(--border);border-radius:99px;overflow:hidden}
+.lb-bar-fill{height:100%;background:var(--green);border-radius:99px}
+.lb-xp{font-size:11px;font-weight:700;color:var(--yellow);min-width:64px;text-align:right}
+.impact-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 20px}
+.impact-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;text-align:center}
+.impact-val{font-size:14px;font-weight:700;color:var(--green);margin-bottom:3px}
+.impact-lbl{font-size:10px;color:var(--text3)}
+
+/* ── CONTACT PAGE ── */
+.contact-wrap{padding:20px 16px}
+.contact-hero{background:linear-gradient(135deg,#2d9e5f,#1a6b3a);border-radius:var(--radius);padding:20px;color:#fff;margin-bottom:20px;text-align:center}
+.contact-hero h2{font-size:18px;font-weight:700;margin-bottom:4px}
+.contact-hero p{font-size:11px;opacity:0.85}
+.xp-reward{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;background:rgba(255,255,255,0.2);border-radius:99px;padding:5px 14px;font-size:11px;font-weight:600;display:inline-flex}
+.form-group{margin-bottom:14px}
+.form-label{font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;display:block}
+.form-label .req{color:var(--green)}
+.form-input,.form-textarea,.form-select{width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;font-family:var(--font);font-size:12px;color:var(--text);outline:none;transition:border-color 0.2s}
+.form-input:focus,.form-textarea:focus,.form-select:focus{border-color:var(--green)}
+.form-textarea{resize:vertical;min-height:100px;line-height:1.6}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-select{appearance:none;cursor:pointer}
+.form-btn{width:100%;background:var(--green);color:#fff;border:none;padding:13px;border-radius:var(--radius-sm);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;margin-top:4px;transition:background 0.2s}
+.form-btn:hover{background:var(--accent)}
+.form-success{display:none;text-align:center;padding:30px 20px}
+.form-success .check{font-size:52px;margin-bottom:12px}
+.form-success h3{font-size:18px;font-weight:700;color:var(--green);margin-bottom:6px}
+.form-success p{font-size:12px;color:var(--text3)}
+.form-success .earned{display:inline-block;margin-top:14px;background:var(--yellow-light);border:1px solid rgba(245,166,35,0.3);color:var(--yellow);font-size:11px;font-weight:700;padding:6px 16px;border-radius:99px}
+
+/* ── TOAST ── */
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--green);color:#fff;font-size:12px;font-weight:600;padding:10px 20px;border-radius:99px;opacity:0;transition:all 0.3s;z-index:999;white-space:nowrap;font-family:var(--font)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Leaflet overrides ── */
+.leaflet-popup-content-wrapper{border-radius:12px;font-family:var(--font);font-size:12px}
+.leaflet-popup-tip-container{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">🌿</div>
+      <div class="logo-text">CO2 <span>Quest</span></div>
+    </div>
+    <div class="xp-chip" id="xp-chip">⚡ 3,420 XP</div>
+  </div>
+
+  <!-- CONTENT -->
+  <div id="content">
+
+    <!-- ═══ HOME ═══ -->
+    <div class="page active" id="page-home">
+      <div class="hero-card">
+        <div class="hero-top">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+              <div class="hero-avatar">🌿</div>
+              <div>
+                <div class="hero-name">EcoHero</div>
+                <div class="hero-rank">Forest Guardian · Level 7</div>
+              </div>
+            </div>
+          </div>
+          <div class="hero-badge">🔥 14 days</div>
+        </div>
+        <div class="hero-xp-label">XP Progress — 3,420 / 4,000</div>
+        <div class="hero-xp-bar"><div class="hero-xp-fill"></div></div>
+        <div class="hero-xp-num">580 XP to next level</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-val">142kg</div><div class="stat-lbl">CO₂ Saved</div></div>
+        <div class="stat-card"><div class="stat-val">3</div><div class="stat-lbl">Territories</div></div>
+        <div class="stat-card"><div class="stat-val">47</div><div class="stat-lbl">Quests Done</div></div>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Active Quests</div>
+        <div class="see-all" onclick="showPage('quests')">See all →</div>
+      </div>
+      <div id="home-quests"></div>
+
+      <div class="section-header">
+        <div class="section-title">Badges</div>
+      </div>
+      <div class="badge-row">
+        <div class="badge-item"><span>🌱</span> Seedling</div>
+        <div class="badge-item"><span>🚴</span> Cyclist</div>
+        <div class="badge-item"><span>🌍</span> Earth Warrior</div>
+        <div class="badge-item"><span>♻️</span> Recycler</div>
+      </div>
+
+      <div class="section-header"><div class="section-title">Inventory</div></div>
+      <div class="card" style="margin:0 16px 20px">
+        <div class="inv-row"><span>🗺️ Territory Boost</span><span class="inv-qty">×2</span></div>
+        <div class="inv-row"><span>⚡ XP Multiplier</span><span class="inv-qty">×1</span></div>
+        <div class="inv-row"><span>🥚 Rare Egg</span><span class="inv-qty">×1</span></div>
+      </div>
+    </div>
+
+    <!-- ═══ QUESTS ═══ -->
+    <div class="page" id="page-quests">
+      <div style="padding:18px 16px 10px;font-size:18px;font-weight:700">Eco Quests</div>
+      <div class="filter-row">
+        <button class="filter-chip active" onclick="filterQ('ALL',this)">All</button>
+        <button class="filter-chip" onclick="filterQ('DAILY',this)">Daily</button>
+        <button class="filter-chip" onclick="filterQ('SPECIAL',this)">Special</button>
+        <button class="filter-chip" onclick="filterQ('EVENT',this)">Events</button>
+      </div>
+      <div id="quest-list"></div>
+    </div>
+
+    <!-- ═══ MAP ═══ -->
+    <div class="page" id="map-page" style="height:100%">
+      <div id="leaflet-map"></div>
+      <div class="map-overlay">
+        <div class="map-mode-row">
+          <button class="mode-btn active" id="walk-btn" onclick="setMode('walk')">🚶 Walk Mode</button>
+          <button class="mode-btn" id="bike-btn" onclick="setMode('bike')">🚴 Bike Mode</button>
+        </div>
+        <div style="padding:0 16px 8px;font-size:11px;color:var(--text3)">
+          GPS tracking active · Anti-cheat enabled
+        </div>
+        <div id="terr-list"></div>
+      </div>
+    </div>
+
+    <!-- ═══ PETS ═══ -->
+    <div class="page" id="page-pets">
+      <div style="padding:18px 16px 4px;display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:18px;font-weight:700">Pet Collection</div>
+        <div style="font-size:12px;font-weight:600;color:var(--yellow)" id="pet-xp">⚡ 3,420 XP</div>
+      </div>
+      <div style="padding:4px 16px 14px;font-size:11px;color:var(--text3)">Collect, level up, and trade pets</div>
+      <div class="pets-grid" id="pets-grid"></div>
+    </div>
+
+    <!-- ═══ LEADERBOARD ═══ -->
+    <div class="page" id="page-lb">
+      <div style="padding:18px 16px 14px;font-size:18px;font-weight:700">Leaderboard</div>
+      <div class="group-card">
+        <div class="group-name">🌿 Vienna Green Riders</div>
+        <div class="group-stats">
+          <div><div class="gs-val">12</div><div class="gs-lbl">Members</div></div>
+          <div><div class="gs-val">24,500</div><div class="gs-lbl">Group XP</div></div>
+          <div><div class="gs-val">3</div><div class="gs-lbl">Territories</div></div>
+        </div>
+      </div>
+      <div class="section-header" style="padding-top:6px"><div class="section-title">Global Rankings</div></div>
+      <div class="card" style="margin:0 16px 16px">
+        <div id="lb-list"></div>
+      </div>
+      <div class="section-header"><div class="section-title">Community Impact</div></div>
+      <div class="impact-grid">
+        <div class="impact-box"><div class="impact-val">💨 12,450 kg</div><div class="impact-lbl">CO₂ Avoided</div></div>
+        <div class="impact-box"><div class="impact-val">🌳 342</div><div class="impact-lbl">Trees Planted</div></div>
+        <div class="impact-box"><div class="impact-val">🗑️ 890 kg</div><div class="impact-lbl">Trash Collected</div></div>
+        <div class="impact-box"><div class="impact-val">🚴 18,200 km</div><div class="impact-lbl">Biked</div></div>
+      </div>
+    </div>
+
+    <!-- ═══ CONTACT ═══ -->
+    <div class="page" id="page-contact">
+      <div class="contact-wrap">
+        <div class="contact-hero">
+          <h2>Send a Message</h2>
+          <p>Report bugs · Suggest quests · Join the movement</p>
+          <div class="xp-reward">⚡ Earn +50 XP for feedback</div>
+        </div>
+        <div id="contact-form-wrap">
+          <form id="contact-form" action="https://formspree.io/f/xreywreb" method="POST">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Name <span class="req">*</span></label>
+                <input class="form-input" type="text" name="name" placeholder="EcoHero" required/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email <span class="req">*</span></label>
+                <input class="form-input" type="email" name="email" placeholder="you@earth.com" required/>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Subject <span class="req">*</span></label>
+              <select class="form-select form-input" name="subject" required>
+                <option value="" disabled selected>Choose a topic…</option>
+                <option>🐛 Bug Report</option>
+                <option>🌱 Quest Suggestion</option>
+                <option>🗺️ Territory Issue</option>
+                <option>🚨 Report Cheater</option>
+                <option>🤝 Partnership</option>
+                <option>💬 Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Message <span class="req">*</span></label>
+              <textarea class="form-textarea" name="message" placeholder="Describe your quest…" required></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">In-game Username</label>
+              <input class="form-input" type="text" name="username" placeholder="GreenWolf99"/>
+            </div>
+            <input type="hidden" name="_subject" value="CO2 Quest – New Message"/>
+            <input type="text" name="_gotcha" style="display:none"/>
+            <button type="submit" class="form-btn" id="form-submit-btn">Send Message</button>
+          </form>
+          <div class="form-success" id="form-success">
+            <div class="check">🌿</div>
+            <h3>Message Received!</h3>
+            <p>We'll get back to you within 24 hours.</p>
+            <div class="earned">⚡ +50 XP Earned!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- NAVBAR -->
+  <div id="navbar">
+    <button class="nav-btn active" onclick="showPage('home',this)">
+      <div class="nav-icon">🏠</div>
+      <div class="nav-label">Home</div>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" onclick="showPage('quests',this)">
+      <div class="nav-icon">📋</div>
+      <div class="nav-label">Quests</div>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" onclick="showPage('map',this)">
+      <div class="nav-icon">🗺️</div>
+      <div class="nav-label">Map</div>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" onclick="showPage('pets',this)">
+      <div class="nav-icon">🐾</div>
+      <div class="nav-label">Pets</div>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" onclick="showPage('lb',this)">
+      <div class="nav-icon">🏆</div>
+      <div class="nav-label">Ranks</div>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" onclick="showPage('contact',this)">
+      <div class="nav-icon">✉️</div>
+      <div class="nav-label">Contact</div>
+      <div class="nav-dot"></div>
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────
+let xp = 3420;
+
+const quests = [
+  {id:1,icon:"🚴",title:"Bike to Work",desc:"Ride your bike instead of driving",xp:200,tag:"DAILY",prog:0.6,done:false},
+  {id:2,icon:"🚶",title:"Walk 5 km",desc:"Complete a 5 km walk today",xp:250,tag:"DAILY",prog:1.0,done:true},
+  {id:3,icon:"🌳",title:"Plant a Tree",desc:"Plant a tree in your community",xp:500,tag:"SPECIAL",prog:0.0,done:false},
+  {id:4,icon:"🗑️",title:"Pick Up Trash",desc:"Collect 1 kg of litter",xp:300,tag:"DAILY",prog:0.3,done:false},
+  {id:5,icon:"🚌",title:"Public Transport Day",desc:"Use only public transport today",xp:150,tag:"DAILY",prog:0.0,done:false},
+  {id:6,icon:"⚡",title:"Zero Electricity Day",desc:"Reduce electricity by 50%",xp:400,tag:"SPECIAL",prog:0.0,done:false},
+  {id:7,icon:"🌍",title:"Earth Day Challenge",desc:"Complete 5 eco tasks in one day",xp:1000,tag:"EVENT",prog:0.4,done:false},
+];
+
+const lbData = [
+  {r:1,n:"GreenWolf99",v:8920,me:false},
+  {r:2,n:"EcoBerlin",v:7310,me:false},
+  {r:3,n:"SolarSurfer",v:6850,me:false},
+  {r:4,n:"ClimateKnight",v:5400,me:false},
+  {r:5,n:"BikeQueen",v:4990,me:false},
+  {r:6,n:"EcoHero",v:3420,me:true},
+  {r:7,n:"WalkingHero",v:3100,me:false},
+  {r:8,n:"RecycleKing",v:2850,me:false},
+];
+
+const pets = [
+  {icon:"🌿",name:"Mossy",type:"Common",cost:300,owned:true,bg:"#e8f5ef",tc:"#2d9e5f"},
+  {icon:"🦋",name:"Flutter",type:"Common",cost:300,owned:true,bg:"#e8f5ef",tc:"#2d9e5f"},
+  {icon:"🐢",name:"Shell",type:"Uncommon",cost:600,owned:true,bg:"#edf3fc",tc:"#3a7bd5"},
+  {icon:"🦊",name:"Foxfire",type:"Rare",cost:1200,owned:false,bg:"#fff8ec",tc:"#f5a623"},
+  {icon:"🐉",name:"Draco",type:"Epic",cost:2500,owned:false,bg:"#f2eefb",tc:"#7c5cbf"},
+  {icon:"🌟",name:"Starling",type:"Legendary",cost:5000,owned:false,bg:"#fff8ec",tc:"#e07b00"},
+  {icon:"🐺",name:"Wolfmoss",type:"Rare",cost:1500,owned:false,bg:"#fff8ec",tc:"#f5a623"},
+  {icon:"🦅",name:"Skyward",type:"Uncommon",cost:700,owned:false,bg:"#edf3fc",tc:"#3a7bd5"},
+];
+
+const territories = [
+  {name:"Prater Park",ruler:"EcoHero",xpd:80,mine:true,lat:48.2118,lng:16.3993,col:"#2d9e5f"},
+  {name:"Naschmarkt",ruler:"EcoHero",xpd:60,mine:true,lat:48.1980,lng:16.3596,col:"#2d9e5f"},
+  {name:"Ringstraße",ruler:"EcoHero",xpd:100,mine:true,lat:48.2045,lng:16.3635,col:"#2d9e5f"},
+  {name:"Donauinsel",ruler:"GreenWolf99",xpd:120,mine:false,lat:48.2201,lng:16.4145,col:"#e8453c"},
+  {name:"Belvedere",ruler:"EcoBerlin",xpd:90,mine:false,lat:48.1912,lng:16.3812,col:"#3a7bd5"},
+  {name:"Schönbrunn",ruler:"SolarSurfer",xpd:110,mine:false,lat:48.1845,lng:16.3121,col:"#7c5cbf"},
+];
+
+// ── Page routing ──────────────────────────────────────────────────────────
+const pages = {
+  home:'page-home', quests:'page-quests', map:'map-page',
+  pets:'page-pets', lb:'page-lb', contact:'page-contact'
+};
+let mapInited = false;
+
+function showPage(name, btn) {
+  Object.values(pages).forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('active');
+    if(id==='map-page') el.style.display='none';
+  });
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+
+  const pageId = pages[name];
+  const el = document.getElementById(pageId);
+  if(name==='map') { el.style.display='flex'; el.classList.add('active'); initMap(); }
+  else { el.classList.add('active'); }
+
+  if(btn) btn.classList.add('active');
+  else {
+    document.querySelectorAll('.nav-btn').forEach(b=>{
+      if(b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+name+"'")) b.classList.add('active');
+    });
+  }
+  document.getElementById('content').scrollTop=0;
+}
+
+// ── XP ────────────────────────────────────────────────────────────────────
+function updateXP(){
+  document.getElementById('xp-chip').textContent='⚡ '+xp.toLocaleString()+' XP';
+  const el=document.getElementById('pet-xp');
+  if(el) el.textContent='⚡ '+xp.toLocaleString()+' XP';
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// ── Home quests ───────────────────────────────────────────────────────────
+function renderHomeQuests(){
+  const el=document.getElementById('home-quests');
+  el.innerHTML='';
+  quests.filter(q=>!q.done).slice(0,3).forEach(q=>{
+    el.innerHTML+=`<div class="quest-mini">
+      <div class="qm-icon">${q.icon}</div>
+      <div class="qm-info">
+        <div class="qm-title">${q.title}</div>
+        <div class="bar-track qm-bar"><div class="bar-fill" style="width:${Math.round(q.prog*100)}%"></div></div>
+        <div class="qm-pct">${Math.round(q.prog*100)}% complete · +${q.xp} XP</div>
+      </div>
+    </div>`;
+  });
+}
+
+// ── Quests ────────────────────────────────────────────────────────────────
+let activeFilter='ALL';
+function filterQ(tag,btn){
+  activeFilter=tag;
+  document.querySelectorAll('.filter-chip').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderQuests();
+}
+function renderQuests(){
+  const list=document.getElementById('quest-list');
+  list.innerHTML='';
+  const tagColor={DAILY:'pill-green',SPECIAL:'pill-yellow',EVENT:'pill-purple'};
+  quests.filter(q=>activeFilter==='ALL'||q.tag===activeFilter).forEach(q=>{
+    const pct=Math.round(q.prog*100);
+    list.innerHTML+=`<div class="quest-card${q.done?' done':''}">
+      <div class="qc-top">
+        <div class="qc-icon">${q.icon}</div>
+        <div class="qc-info">
+          <div class="qc-title">${q.title}</div>
+          <div class="qc-desc">${q.desc}</div>
+        </div>
+        <div class="qc-right">
+          <span class="pill ${tagColor[q.tag]||'pill-green'}">${q.tag}</span>
+          <div class="qc-xp">+${q.xp} XP</div>
+        </div>
+      </div>
+      <div class="bar-track qc-bar"><div class="bar-fill" style="width:${pct}%;${q.done?'background:#00b09b':''}"></div></div>
+      <div class="qc-foot">
+        <span class="qc-pct">${q.done?'✓ Completed':pct+'% complete'}</span>
+        ${!q.done?`<button class="btn-primary" onclick="claimQuest(${q.id})">Claim</button>`:''}
+      </div>
+    </div>`;
+  });
+}
+function claimQuest(id){
+  const q=quests.find(x=>x.id===id);
+  if(!q||q.done) return;
+  q.done=true;q.prog=1;
+  xp+=q.xp; updateXP();
+  showToast('✅ '+q.title+' +'+q.xp+' XP');
+  renderQuests(); renderHomeQuests();
+}
+
+// ── Leaflet Map ───────────────────────────────────────────────────────────
+function initMap(){
+  if(mapInited) return;
+  mapInited=true;
+  const map=L.map('leaflet-map').setView([48.2082,16.3719],13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap',maxZoom:19
+  }).addTo(map);
+
+  territories.forEach(t=>{
+    const circle=L.circle([t.lat,t.lng],{
+      color:t.col,fillColor:t.col,fillOpacity:0.18,radius:350,weight:2
+    }).addTo(map);
+    const marker=L.circleMarker([t.lat,t.lng],{
+      radius:8,color:t.col,fillColor:t.col,fillOpacity:1,weight:2
+    }).addTo(map);
+    const popup=`<b>${t.name}</b><br>👑 ${t.ruler}<br>+${t.xpd} XP/day${!t.mine?`<br><br><button onclick="challengeTerr('${t.name}')" style="background:${t.col};color:#fff;border:none;padding:4px 12px;border-radius:99px;cursor:pointer;font-size:11px;font-family:Poppins,sans-serif">Challenge</button>`:'<br><span style="color:#2d9e5f;font-weight:600">✓ Yours</span>'}`;
+    circle.bindPopup(popup);
+    marker.bindPopup(popup);
+  });
+
+  // Player marker
+  const playerIcon=L.divIcon({className:'',html:`<div style="width:20px;height:20px;background:#2d9e5f;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,0.3)"></div>`,iconSize:[20,20],iconAnchor:[10,10]});
+  L.marker([48.2045,16.3635],{icon:playerIcon}).addTo(map).bindPopup('<b>You are here</b><br>EcoHero');
+}
+
+function setMode(m){
+  document.getElementById('walk-btn').classList.toggle('active',m==='walk');
+  document.getElementById('bike-btn').classList.toggle('active',m==='bike');
+  showToast(m==='walk'?'🚶 Walk Mode active':'🚴 Bike Mode active');
+}
+
+function challengeTerr(name){
+  showToast('🗡️ Challenging '+name+'! Start moving!');
+}
+
+function renderTerritories(){
+  const list=document.getElementById('terr-list');
+  list.innerHTML='';
+  territories.forEach(t=>{
+    list.innerHTML+=`<div class="terr-item">
+      <div class="terr-dot" style="background:${t.col}"></div>
+      <div class="terr-info">
+        <div class="terr-name">${t.name}</div>
+        <div class="terr-ruler">👑 ${t.ruler}</div>
+      </div>
+      <span class="terr-xp">+${t.xpd}/day</span>
+      ${!t.mine
+        ?`<button class="btn-red-outline" onclick="challengeTerr('${t.name}')">Challenge</button>`
+        :`<span class="pill pill-green">Owned</span>`}
+    </div>`;
+  });
+}
+
+// ── Pets ──────────────────────────────────────────────────────────────────
+function renderPets(){
+  const grid=document.getElementById('pets-grid');
+  grid.innerHTML='';
+  pets.forEach((p,i)=>{
+    const can=!p.owned&&xp>=p.cost;
+    grid.innerHTML+=`<div class="pet-card${p.owned?' owned':''}">
+      <div class="pet-icon-wrap" style="background:${p.bg}">${p.icon}</div>
+      <div class="pet-name">${p.name}</div>
+      <span class="pill" style="background:${p.bg};color:${p.tc}">${p.type}</span>
+      ${p.owned
+        ?`<div style="margin-top:8px"><span class="owned-badge">✓ Owned</span></div>`
+        :`<div class="pet-cost">⚡ ${p.cost.toLocaleString()} XP</div>
+          <button class="${can?'btn-primary':'btn-outline'}" style="${can?'':'opacity:0.5;cursor:default'}" onclick="${can?'buyPet('+i+')':''}">
+            ${can?'Adopt':'Need XP'}
+          </button>`}
+    </div>`;
+  });
+}
+function buyPet(i){
+  const p=pets[i];
+  if(xp<p.cost) return;
+  xp-=p.cost; p.owned=true; updateXP();
+  showToast('🎉 '+p.icon+' '+p.name+' adopted!');
+  renderPets();
+}
+
+// ── Leaderboard ───────────────────────────────────────────────────────────
+function renderLB(){
+  const list=document.getElementById('lb-list');
+  list.innerHTML='';
+  const medals=['🥇','🥈','🥉'];
+  lbData.forEach(e=>{
+    const pct=Math.min(100,Math.round(e.v/90));
+    list.innerHTML+=`<div class="lb-item${e.me?' me':''}">
+      <div class="lb-rank">${medals[e.r-1]||e.r}</div>
+      <div class="lb-name${e.me?' me':''}">${e.n}${e.me?' (You)':''}</div>
+      <div class="lb-bar"><div class="lb-bar-fill" style="width:${pct}%"></div></div>
+      <div class="lb-xp">${e.v.toLocaleString()} XP</div>
+    </div>`;
+  });
+}
+
+// ── Contact form ──────────────────────────────────────────────────────────
+document.getElementById('contact-form').addEventListener('submit',async function(e){
+  e.preventDefault();
+  const btn=document.getElementById('form-submit-btn');
+  btn.textContent='Sending…'; btn.disabled=true;
+  try{
+    const res=await fetch(this.action,{method:'POST',body:new FormData(this),headers:{Accept:'application/json'}});
+    if(res.ok){
+      document.getElementById('contact-form').style.display='none';
+      document.getElementById('form-success').style.display='block';
+      xp+=50; updateXP();
+    } else { throw new Error(); }
+  } catch{
+    btn.textContent='Send Message'; btn.disabled=false;
+    showToast('⚠ Send failed. Try again.');
+  }
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────
+renderHomeQuests();
+renderQuests();
+renderTerritories();
+renderPets();
+renderLB();
+</script>
+</body>
+</html>
